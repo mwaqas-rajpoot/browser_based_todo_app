@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Task, TaskCreate, TaskUpdate } from '../../types/task';
 import { getAuthHeaders, isAuthenticated, removeToken } from '../../utils/auth';
@@ -10,6 +10,9 @@ import { userService } from '../api/userService';
 import ThemeToggle from '../components/ThemeToggle';
 
 export default function Dashboard() {
+  const [saving, setSaving] = useState(false);
+  const mutationPending = useRef(false);
+  const requestId = useRef(0);
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [userLoading, setUserLoading] = useState(true);
@@ -35,8 +38,10 @@ export default function Dashboard() {
 
   // Memoize fetchTasks to make it stable across renders and prevent useEffect loops
   const fetchTasks = useCallback(async () => {
+    const id = ++requestId.current;
     try {
       setLoading(true);
+      setError(null);
       const queryParams = new URLSearchParams({
         ...(filters.status && { status: filters.status }),
         ...(filters.priority && { priority: filters.priority }),
@@ -60,11 +65,11 @@ export default function Dashboard() {
       }
 
       const data: Task[] = await response.json();
-      setTasks(data);
+      if (id === requestId.current) setTasks(data);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to fetch tasks');
+      if (id === requestId.current) setError(err instanceof Error ? err.message : 'Failed to fetch tasks');
     } finally {
-      setLoading(false);
+      if (id === requestId.current) setLoading(false);
     }
   }, [filters, router]); // filters are a dependency for queryParams, router for push
 
@@ -79,8 +84,7 @@ export default function Dashboard() {
         } catch (err) {
           if (err instanceof Error &&
               (err.message.includes('401') ||
-               err.message.includes('Unauthorized') ||
-               err.message.includes('Failed to fetch user details'))) {
+               err.message.includes('Unauthorized'))) {
             removeToken();
             router.push('/login');
           } else {
@@ -93,15 +97,19 @@ export default function Dashboard() {
     };
 
     fetchUserData();
-    if (isAuthenticated()) { // Ensure tasks are fetched only if authenticated after user data
-        fetchTasks();
-    }
-  }, [fetchTasks, router]);
+  }, [router]);
+
+  useEffect(() => {
+    if (isAuthenticated()) void fetchTasks();
+  }, [fetchTasks]);
 
 
   const handleSubmitNewTask = async (e: React.FormEvent) => {
     e.preventDefault();
-
+    if (mutationPending.current) return;
+    mutationPending.current = true;
+    setSaving(true);
+    setError(null);
     try {
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/tasks`, {
         method: 'POST',
@@ -117,8 +125,7 @@ export default function Dashboard() {
         throw new Error(errorData.detail || 'Failed to create task');
       }
 
-      const createdTask: Task = await response.json();
-      setTasks([...tasks, createdTask]);
+      await fetchTasks();
       setNewTask({ title: '', description: '' });
     } catch (err) {
       console.error('Task creation error:', err);
@@ -127,11 +134,17 @@ export default function Dashboard() {
       } else {
         setError(err instanceof Error ? err.message : 'Failed to create task');
       }
+    } finally {
+      mutationPending.current = false;
+      setSaving(false);
     }
   };
 
   const handleEditTask = async (taskId: string) => {
-    if (!editingTask || !editForm) return;
+    if (!editingTask || !editForm || mutationPending.current) return;
+    mutationPending.current = true;
+    setSaving(true);
+    setError(null);
 
     try {
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/tasks/${taskId}`, {
@@ -148,17 +161,22 @@ export default function Dashboard() {
         throw new Error(errorData.detail || 'Failed to update task');
       }
 
-      const updatedTask: Task = await response.json();
-      setTasks(tasks.map(t => t.id === taskId ? updatedTask : t));
+      await fetchTasks();
       setEditingTask(null);
       setEditForm({});
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to update task');
+    } finally {
+      mutationPending.current = false;
+      setSaving(false);
     }
   };
 
   const handleDeleteTask = async (taskId: string) => {
-    if (!window.confirm('Are you sure you want to delete this task?')) return;
+    if (mutationPending.current || !window.confirm('Are you sure you want to delete this task?')) return;
+    mutationPending.current = true;
+    setSaving(true);
+    setError(null);
 
     try {
       const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/tasks/${taskId}`, {
@@ -171,9 +189,12 @@ export default function Dashboard() {
         throw new Error(errorData.detail || 'Failed to delete task');
       }
 
-      setTasks(tasks.filter(t => t.id !== taskId));
+      await fetchTasks();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to delete task');
+    } finally {
+      mutationPending.current = false;
+      setSaving(false);
     }
   };
 
@@ -182,7 +203,7 @@ export default function Dashboard() {
     router.push('/'); // Redirect to home page after logout
   };
 
-  if (loading || userLoading) {
+  if (userLoading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800">
         <div className="text-center">
@@ -203,18 +224,18 @@ export default function Dashboard() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <nav className="bg-white dark:bg-gray-800 shadow sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
+          <div className="flex flex-col gap-3 py-3 sm:flex-row sm:items-center sm:justify-between sm:min-h-16">
             <div className="flex items-center">
               <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Todo Dashboard</h1>
               <Link href="/" className="ml-4 px-3 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-md hover:bg-gray-200 dark:hover:bg-gray-600">
                 Home
               </Link>
             </div>
-            <div className="flex items-center space-x-4">
+            <div className="flex min-w-0 items-center justify-between gap-3">
               {currentUser && !userLoading && (
-                <div className="flex flex-col items-end mr-4">
-                  <span className="text-sm font-medium text-gray-700 dark:text-gray-300">{currentUser.username}</span>
-                  <span className="text-xs text-gray-500 dark:text-gray-400">{currentUser.email}</span>
+                <div className="flex min-w-0 flex-1 flex-col sm:items-end">
+                  <span className="max-w-[180px] truncate text-sm font-medium text-gray-700 dark:text-gray-300">{currentUser.username}</span>
+                  <span className="max-w-[180px] truncate text-xs text-gray-500 dark:text-gray-400" title={currentUser.email}>{currentUser.email}</span>
                 </div>
               )}
               <ThemeToggle />
@@ -232,7 +253,7 @@ export default function Dashboard() {
       <main className="max-w-7xl mx-auto py-6 sm:px-6 lg:px-8">
         <div className="px-4 py-6 sm:px-0">
           {error && (
-            <div className="mb-4 p-4 bg-red-100 dark:bg-red-900 border border-red-400 dark:border-red-700 text-red-700 dark:text-red-200 rounded">
+            <div role="alert" className="mb-4 p-4 bg-red-100 dark:bg-red-900 border border-red-400 dark:border-red-700 text-red-700 dark:text-red-200 rounded">
               {error}
             </div>
           )}
@@ -317,7 +338,7 @@ export default function Dashboard() {
                 </label>
                 <input
                   type="text"
-                  id="title"
+                  id="title" maxLength={255}
                   value={newTask.title}
                   onChange={(e) => setNewTask({...newTask, title: e.target.value})}
                   required
@@ -329,13 +350,13 @@ export default function Dashboard() {
                   Description
                 </label>
                 <textarea
-                  id="description"
+                  id="description" maxLength={1000}
                   value={newTask.description || ''}
                   onChange={(e) => setNewTask({...newTask, description: e.target.value})}
                   className="mt-1 block w-full p-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="priority" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                     Priority
@@ -359,13 +380,13 @@ export default function Dashboard() {
                     type="date"
                     id="dueDate"
                     value={newTask.due_date || ''}
-                    onChange={(e) => setNewTask({...newTask, due_date: e.target.value})}
+                    onChange={(e) => setNewTask({...newTask, due_date: e.target.value || null})}
                     className="mt-1 block w-full p-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                   />
                 </div>
               </div>
               <button
-                type="submit"
+                type="submit" disabled={saving}
                 className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-md shadow-sm text-white bg-blue-600 hover:bg-blue-700 focus:outline-none"
               >
                 Create Task
@@ -377,8 +398,8 @@ export default function Dashboard() {
           <div className="p-6 bg-white dark:bg-gray-800 rounded-lg shadow">
             <h2 className="text-lg font-medium text-gray-900 dark:text-gray-100 mb-4">Your Tasks ({tasks.length})</h2>
 
-            {tasks.length === 0 ? (
-              <p className="text-gray-500 dark:text-gray-400">No tasks yet. Create your first task above!</p>
+            {loading ? <p role="status" className="mb-3 text-gray-500">Loading tasks...</p> : tasks.length === 0 ? (
+              <p className="text-gray-500 dark:text-gray-400">{filters.status || filters.priority ? 'No tasks match these filters.' : 'No tasks yet. Create your first task above!'}</p>
             ) : (
               <div className="overflow-hidden">
                 <ul className="divide-y divide-gray-200 dark:divide-gray-700">
@@ -398,6 +419,8 @@ export default function Dashboard() {
                             <div>
                               <input
                                 type="text"
+                                aria-label="Task title"
+                                required maxLength={255}
                                 value={editForm.title ?? task.title}
                                 onChange={(e) => setEditForm({...editForm, title: e.target.value})}
                                 className="block w-full p-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
@@ -405,13 +428,15 @@ export default function Dashboard() {
                             </div>
                             <div>
                               <textarea
+                                aria-label="Task description" maxLength={1000}
                                 value={editForm.description ?? task.description ?? ''}
                                 onChange={(e) => setEditForm({...editForm, description: e.target.value})}
                                 className="block w-full p-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                               />
                             </div>
-                            <div className="grid grid-cols-3 gap-2">
+                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                               <select
+                                aria-label="Task status"
                                 value={editForm.status ?? task.status}
                                 onChange={(e) => setEditForm({...editForm, status: e.target.value as 'todo' | 'in_progress' | 'completed'})}
                                 className="p-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
@@ -421,6 +446,7 @@ export default function Dashboard() {
                                 <option value="completed">Completed</option>
                               </select>
                               <select
+                                aria-label="Task priority"
                                 value={editForm.priority ?? task.priority}
                                 onChange={(e) => setEditForm({...editForm, priority: e.target.value as 'low' | 'medium' | 'high'})}
                                 className="p-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
@@ -431,14 +457,15 @@ export default function Dashboard() {
                               </select>
                               <input
                                 type="date"
-                                value={editForm.due_date?.split('T')[0] ?? (task.due_date ? task.due_date.split('T')[0] : '')}
-                                onChange={(e) => setEditForm({...editForm, due_date: e.target.value})}
+                                aria-label="Task due date"
+                                value={(editForm.due_date === undefined ? task.due_date : editForm.due_date)?.split('T')[0] || ''}
+                                onChange={(e) => setEditForm({...editForm, due_date: e.target.value || null})}
                                 className="p-1 border border-gray-300 dark:border-gray-600 rounded bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100"
                               />
                             </div>
                             <div className="flex space-x-2 mt-2">
                               <button
-                                type="submit"
+                                type="submit" disabled={saving}
                                 className="px-3 py-1 bg-green-600 text-white rounded text-sm"
                               >
                                 Save
@@ -458,10 +485,10 @@ export default function Dashboard() {
                         </div>
                       ) : (
                         // Display task details
-                        <div className="flex justify-between items-start">
+                        <div className="flex flex-col sm:flex-row gap-3 justify-between items-start">
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-baseline">
-                              <h3 className={`text-sm font-medium ${task.status === 'completed' ? 'line-through text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>
+                            <div className="flex flex-wrap gap-y-2 items-baseline">
+                              <h3 className={`break-words [overflow-wrap:anywhere] text-sm font-medium ${task.status === 'completed' ? 'line-through text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'}`}>
                                 {task.title}
                               </h3>
                               <span className={`ml-2 inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
@@ -480,7 +507,7 @@ export default function Dashboard() {
                               </span>
                             </div>
                             {task.description && (
-                              <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">{task.description}</p>
+                              <p className="mt-1 break-words [overflow-wrap:anywhere] text-sm text-gray-500 dark:text-gray-400">{task.description}</p>
                             )}
                             {task.due_date && (
                               <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
@@ -491,7 +518,7 @@ export default function Dashboard() {
                               Created: {new Date(task.created_at).toLocaleString()}
                             </p>
                           </div>
-                          <div className="flex space-x-2 ml-4">
+                          <div className="flex shrink-0 space-x-2 sm:ml-4">
                             <button
                               onClick={() => {
                                 setEditingTask(task);
@@ -508,6 +535,7 @@ export default function Dashboard() {
                               Edit
                             </button>
                             <button
+                              disabled={saving}
                               onClick={() => handleDeleteTask(task.id)}
                               className="inline-flex items-center px-2.5 py-1.5 border border-transparent text-xs font-medium rounded shadow-sm text-white bg-red-600 hover:bg-red-700 focus:outline-none"
                             >

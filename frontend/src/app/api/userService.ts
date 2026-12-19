@@ -16,7 +16,7 @@ export const userService = {
       });
 
       if (!response.ok) {
-        throw new Error(`Failed to fetch user details: ${response.statusText}`);
+        throw new Error(`Failed to fetch user details: ${response.status} ${response.statusText}`);
       }
 
       const userData = await response.json();
@@ -51,7 +51,7 @@ export const userService = {
       });
 
       if (!response.ok) {
-        throw new Error(`Failed to update user: ${response.statusText}`);
+        throw new Error(`Failed to update user: ${response.status} ${response.statusText}`);
       }
 
       return await response.json();

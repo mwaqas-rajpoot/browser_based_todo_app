@@ -35,6 +35,9 @@ class InputValidator:
         if len(password) < 8:
             return False, "Password must be at least 8 characters long"
 
+        if len(password.encode("utf-8")) > 72:
+            return False, "Password cannot exceed 72 UTF-8 bytes"
+
         if not re.search(r'[A-Z]', password):
             return False, "Password must contain at least one uppercase letter"
 

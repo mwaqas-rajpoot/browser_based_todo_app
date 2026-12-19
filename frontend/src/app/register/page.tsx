@@ -87,6 +87,17 @@ export default function RegisterPage() {
       return;
     }
 
+    if (new TextEncoder().encode(registration.password).length > 72) {
+      setError('Password cannot exceed 72 UTF-8 bytes');
+      setLoading(false);
+      return;
+    }
+    if (!/[!@#$%^&*(),.?":{}|<>]/.test(registration.password)) {
+      setError('Password must contain at least one special character');
+      setLoading(false);
+      return;
+    }
+
     try {
       const { confirmPassword, ...registrationData } = registration;
 
@@ -149,7 +160,7 @@ export default function RegisterPage() {
         </div>
         <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
           {error && (
-            <div className="rounded-md bg-red-50 dark:bg-red-900 p-4">
+            <div role="alert" className="rounded-md bg-red-50 dark:bg-red-900 p-4">
               <div className="text-sm text-red-700 dark:text-red-200">{error}</div>
             </div>
           )}
@@ -168,9 +179,10 @@ export default function RegisterPage() {
               </label>
               <input
                 id="reg-username"
+                maxLength={100}
                 name="username"
                 type="text"
-                autoComplete="off"
+                autoComplete="on"
                 required
                 value={registration.username}
                 onChange={handleChange}
@@ -184,9 +196,10 @@ export default function RegisterPage() {
               </label>
               <input
                 id="reg-email"
+                maxLength={255}
                 name="email"
                 type="email"
-                autoComplete="off"
+                autoComplete="on"
                 required
                 value={registration.email}
                 onChange={handleChange}
@@ -257,6 +270,8 @@ export default function RegisterPage() {
               <li>One uppercase letter</li>
               <li>One lowercase letter</li>
               <li>One number</li>
+              <li>One special character (for example ! or @)</li>
+              <li>Maximum 72 UTF-8 bytes</li>
             </ul>
           </div>
 

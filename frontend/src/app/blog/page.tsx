@@ -85,8 +85,8 @@ export default function BlogPage() {
                 </div>
                 <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-3">{post.title}</h2>
                 <p className="text-gray-700 dark:text-gray-300 mb-4">{post.excerpt}</p>
-                <button className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium">
-                  Read More →
+                <button disabled className="cursor-not-allowed text-indigo-600 dark:text-indigo-400 hover:text-indigo-700 dark:hover:text-indigo-300 font-medium">
+                  Full article coming soon
                 </button>
               </div>
             </div>

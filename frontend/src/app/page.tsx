@@ -74,6 +74,9 @@ export default function HomePage() {
             <div className="md:hidden flex items-center space-x-2">
               <ThemeToggle />
               <button
+                aria-label="Toggle navigation"
+                aria-expanded={mobileMenuOpen}
+                aria-controls="mobile-navigation"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
                 className="text-gray-500 hover:text-gray-600 dark:text-gray-400 dark:hover:text-gray-300"
               >
@@ -87,7 +90,7 @@ export default function HomePage() {
 
         {/* Mobile Menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden">
+          <div id="mobile-navigation" className="md:hidden">
             <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 bg-white dark:bg-gray-900 border-t border-gray-200 dark:border-gray-700">
               <Link
                 href="/"

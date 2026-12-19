@@ -3,9 +3,10 @@ from contextlib import contextmanager
 import os
 from typing import Generator
 from dotenv import load_dotenv
+from pathlib import Path
 
 # Load environment variables from .env file
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 # Database URL from environment variable
 DATABASE_URL = os.getenv("DATABASE_URL")
@@ -23,12 +24,8 @@ if DATABASE_URL.startswith("postgresql"):
         pool_size=5,
         max_overflow=10
     )
-elif DATABASE_URL.startswith("sqlite"):
-    # Local development: SQLite (for testing only)
-    print("⚠️  WARNING: Using SQLite for local development. Use PostgreSQL for production!")
-    engine = create_engine(DATABASE_URL, echo=False)
 else:
-    raise ValueError("DATABASE_URL must start with 'postgresql://' or 'sqlite:///'")
+    raise ValueError("DATABASE_URL must use PostgreSQL (postgresql://)")
 
 
 # Initialize database tables (for serverless environments)

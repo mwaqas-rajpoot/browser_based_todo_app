@@ -12,18 +12,6 @@ export default function ContactPage() {
     subject: '',
     message: ''
   });
-  const [submitted, setSubmitted] = useState(false);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    // Here you would typically send the form data to your backend
-    setSubmitted(true);
-    setTimeout(() => {
-      setSubmitted(false);
-      setFormData({ name: '', email: '', subject: '', message: '' });
-    }, 3000);
-  };
-
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     setFormData({
       ...formData,
@@ -77,13 +65,8 @@ export default function ContactPage() {
         <div className="bg-white dark:bg-gray-800 p-8 rounded-lg shadow-md">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-6">Send us a message</h2>
 
-          {submitted && (
-            <div className="mb-6 p-4 bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-100 rounded-md">
-              Thank you! Your message has been sent successfully.
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-6">
+          <p className="mb-4 text-sm text-gray-600 dark:text-gray-300">This contact form is currently unavailable. Messages cannot be sent yet.</p>
+          <form onSubmit={(event) => event.preventDefault()} className="space-y-6">
             <div>
               <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 Name
@@ -152,9 +135,10 @@ export default function ContactPage() {
 
             <button
               type="submit"
+              disabled
               className="w-full px-6 py-3 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition font-medium"
             >
-              Send Message
+              Sending unavailable
             </button>
           </form>
         </div>

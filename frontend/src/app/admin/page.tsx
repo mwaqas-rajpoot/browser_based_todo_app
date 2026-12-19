@@ -9,7 +9,6 @@ interface User {
   id: string;
   username: string;
   email: string;
-  hashed_password: string;
   created_at: string;
   updated_at: string;
   is_active: boolean;
@@ -29,7 +28,7 @@ export default function AdminDashboard() {
     setError(null);
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/admin/users?admin_token=${adminToken}`);
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/admin/users`, { headers: { Authorization: `Bearer ${adminToken}` } });
 
       if (!response.ok) {
         throw new Error('Invalid admin token');
@@ -60,7 +59,7 @@ export default function AdminDashboard() {
   const fetchUsers = async (token: string) => {
     try {
       setLoading(true);
-      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/admin/users?admin_token=${token}`);
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/v1/admin/users`, { headers: { Authorization: `Bearer ${token}` } });
 
       if (!response.ok) {
         throw new Error('Failed to fetch users');
@@ -148,7 +147,7 @@ export default function AdminDashboard() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
       <nav className="bg-white dark:bg-gray-800 shadow sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
+          <div className="flex flex-wrap gap-3 justify-between min-h-16 py-3">
             <div className="flex items-center">
               <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">Admin Dashboard</h1>
               <Link href="/" className="ml-4 px-3 py-1 text-sm font-medium text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-700 rounded-md hover:bg-gray-200 dark:hover:bg-gray-600">
@@ -192,9 +191,6 @@ export default function AdminDashboard() {
                       Email
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
-                      Hashed Password
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
                       Created At
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">
@@ -210,9 +206,6 @@ export default function AdminDashboard() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                         {user.email}
-                      </td>
-                      <td className="px-6 py-4 text-sm text-gray-500 dark:text-gray-400 font-mono break-all max-w-xs">
-                        {user.hashed_password}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                         {new Date(user.created_at).toLocaleDateString()}

@@ -70,3 +70,8 @@ htmlcov/
 # Build
 dist/
 build/
+
+# Docker
+.env.docker
+docker-compose.override.yml
+*.dockerignore.local

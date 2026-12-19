@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 export function middleware(request: NextRequest) {
   // Define public routes that don't require authentication
-  const publicRoutes = ['/', '/login', '/register', '/admin'];
+  const publicRoutes = ['/', '/login', '/register', '/admin', '/about', '/features', '/pricing', '/integrations', '/blog', '/careers', '/help', '/contact', '/privacy'];
   const pathname = request.nextUrl.pathname;
 
   const isPublicRoute = publicRoutes.includes(pathname);

@@ -1,7 +1,7 @@
-"""
+/*
 Frontend Component Tests
 Tests for React components using Jest and React Testing Library
-"""
+*/
 
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { useRouter } from 'next/navigation';
